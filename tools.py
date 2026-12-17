@@ -28,7 +28,7 @@ from typing import Any, Callable, Optional
 from . import schemas
 
 #: Engine package/API location (imported lazily on first tool call).
-ENGINE_API_MODULE = "hermes_business_brain.engine.api"
+ENGINE_API_MODULE = ".hermes_business_brain.engine.api"
 
 #: Per-call ceiling for engine operations.
 TOOL_TIMEOUT_SECONDS = 120
@@ -75,7 +75,7 @@ def _load_engine_api() -> Any:
     try:
         import importlib
 
-        api = importlib.import_module(ENGINE_API_MODULE)
+        api = importlib.import_module(ENGINE_API_MODULE, __package__)
         _ENGINE_IMPORT_ERROR = None
         return api
     except Exception as exc:  # noqa: BLE001 - every failure mode becomes a clear tool message
