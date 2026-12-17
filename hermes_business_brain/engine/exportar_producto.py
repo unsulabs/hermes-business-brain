@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import zipfile
@@ -33,8 +34,24 @@ def es_ruta_privada(path: str) -> bool:
 is_private_path = es_ruta_privada
 
 
+def _git_env() -> dict[str, str]:
+    """Minimal environment for git: PATH/HOME/SYSTEMROOT only.
+
+    Without this, every subprocess inherits the host process environment and hands its
+    secrets (provider API keys, tokens) to the child.
+    """
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": os.environ.get("HOME", ""),
+        "LC_ALL": "C",
+    }
+    if os.name == "nt":
+        env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+    return env
+
+
 def _git(root: Path, *args: str) -> bytes:
-    return subprocess.check_output(['git', '-C', str(root), *args])
+    return subprocess.check_output(['git', '-C', str(root), *args], env=_git_env())
 
 
 def exportar(root: Path, destino: Path) -> dict:
@@ -56,7 +73,7 @@ def exportar(root: Path, destino: Path) -> dict:
     try:
         with tmp.open('wb') as output:
             subprocess.run(['git', '-C', str(root), 'archive', '--format=zip', 'HEAD',
-                            '--', *selected], stdout=output, check=True)
+                            '--', *selected], stdout=output, check=True, env=_git_env())
         with zipfile.ZipFile(tmp) as archive:
             entries = {name for name in archive.namelist() if not name.endswith('/')}
             if entries != set(selected) or any(es_ruta_privada(p) for p in entries):

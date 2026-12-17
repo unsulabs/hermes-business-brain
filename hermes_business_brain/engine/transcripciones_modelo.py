@@ -107,9 +107,17 @@ def validate_bank_location(bank, vault=None):
         existing = existing.parent
     if not existing.is_dir():
         raise ModelError("UNSAFE_PATH")
-    # Ambient GIT_DIR/WORK_TREE would otherwise change what repository is tested.
-    environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    environment["LC_ALL"] = "C"
+    # Minimal environment for git: it needs PATH and HOME (and SYSTEMROOT on Windows) and
+    # nothing else. Copying os.environ would hand every ambient secret in the host process
+    # (provider API keys, tokens) to the child; GIT_* is stripped because those variables
+    # change which repository is tested.
+    environment = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": os.environ.get("HOME", ""),
+        "LC_ALL": "C",
+    }
+    if os.name == "nt":
+        environment["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
     try:
         probe = subprocess.run(["git", "-C", str(existing), "rev-parse", "--is-inside-work-tree"],
                                env=environment, capture_output=True, text=True, timeout=5)
